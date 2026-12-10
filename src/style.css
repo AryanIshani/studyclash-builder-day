@@ -149,6 +149,8 @@ footer { justify-content: flex-start; margin-top: auto; border-top: 1px solid va
   overflow-wrap: anywhere;
   user-select: all;
 }
+.invite-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem 1rem; }
+#invite-link { width: 100%; min-height: 2.75rem; padding: .55rem .7rem; color: var(--ink); background: #181818; border: 1px solid var(--line); }
 .invite-box .primary { width: fit-content; min-width: 8rem; justify-content: center; }
 fieldset { min-width: 0; border: 0; padding: 0; margin: 0 .125rem 0 0; }
 legend {

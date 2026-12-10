@@ -1,5 +1,6 @@
 import './style.css'
 import { supabase, type Invitation, type Room } from './backend'
+import { mountPractice } from './practice'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 
 const app = document.querySelector<HTMLElement>('#app')!
@@ -14,6 +15,7 @@ let busy = false
 let submitting = false
 let selectedChoice: number | null = null
 let notesOpen = false
+let practiceOpen = false
 const choices = ['Nucleus', 'Mitochondria', 'Cell membrane', 'Ribosome']
 let mode: 'create' | 'join' = new URLSearchParams(location.search).has('code') ? 'join' : 'create'
 let typedCode = (new URLSearchParams(location.search).get('code') ?? '').toUpperCase().replace(/[^A-F0-9]/g, '').slice(0, 12)
@@ -53,6 +55,7 @@ function home() {
           <button class="primary" type="submit" ${supabase ? '' : 'disabled'}>${mode === 'create' ? 'Create private room' : 'Join private room'} <span aria-hidden="true">↗</span></button>
           <p class="feedback" role="status">${supabase ? '' : 'Add the Supabase URL and publishable key to connect the lobby.'}</p>
         </form>
+        <button class="text-button" id="solo-practice" type="button">Solo practice: 3 quick questions</button>
       </section>
     </div>
   `)
@@ -74,6 +77,16 @@ function home() {
     input.value = typedCode
   })
   app.querySelector<HTMLFormElement>('#lobby-form')!.addEventListener('submit', enterRoom)
+  app.querySelector('#solo-practice')!.addEventListener('click', () => {
+    if (busy) return
+    practiceOpen = true
+    shell('<div id="practice-view"></div>')
+    mountPractice(app.querySelector<HTMLElement>('#practice-view')!, () => {
+      practiceOpen = false
+      home()
+      app.querySelector<HTMLButtonElement>('#solo-practice')?.focus()
+    })
+  })
 }
 
 function feedback(message: string) {
@@ -163,7 +176,11 @@ function renderRoom() {
       ${!guest_name && code ? `<p>Send this room code to your friend.</p>
         <div class="invite-box">
           <code aria-label="Room code">${code}</code>
-          <button class="primary" type="button" id="copy">Copy code</button>
+          <div class="invite-actions">
+            <button class="primary" type="button" id="copy-link">Copy invite link</button>
+            <button class="text-button" type="button" id="copy">Copy code</button>
+          </div>
+          <input id="invite-link" type="url" readonly hidden aria-label="Invite link">
         </div>
         <p class="room-status" role="status"></p>` : ''}
       ${result ? `
@@ -212,6 +229,22 @@ function renderRoom() {
       feedback('Code copied.')
     } catch {
       feedback('Select and copy the room code above.')
+    }
+  })
+  app.querySelector('#copy-link')?.addEventListener('click', async () => {
+    const invite = new URL(location.pathname, location.origin)
+    invite.searchParams.set('code', code)
+    try {
+      await navigator.clipboard.writeText(invite.href)
+      feedback('Invite link copied.')
+    } catch {
+      const field = app.querySelector<HTMLInputElement>('#invite-link')
+      if (!field) return
+      field.value = invite.href
+      field.hidden = false
+      field.focus()
+      field.select()
+      feedback('Copy the selected invite link.')
     }
   })
   app.querySelector('#leave')!.addEventListener('click', () => {
@@ -296,7 +329,7 @@ async function resume() {
     if (!session) return
     const { data, error } = await supabase.from('studyclash_rooms').select('*').eq('id', remembered.id).maybeSingle()
     if (error) throw error
-    if (!data || room || busy) return
+    if (!data || room || busy || practiceOpen) return
     userId = session.user.id
     code = /^[0-9A-F]{12}$/.test(remembered.code) ? remembered.code : ''
     showRoom(data as Room)
